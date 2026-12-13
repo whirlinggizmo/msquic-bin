@@ -1,0 +1,1 @@
+NuGet Microsoft.Native.Quic.MsQuic.OpenSSL 2.6.5 (package SHA-256 60b524e059bd6be05838171866f3da9f8b16746fbb4d07688836ee113415c20a)
