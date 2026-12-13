@@ -9,7 +9,9 @@
 | `bin/windows-x64/msquic.dll` | Windows, x86-64, Schannel | Microsoft's own, signed, from the NuGet package `Microsoft.Native.Quic.MsQuic.Schannel` at the same version |
 | `bin/SHA256SUMS` | each file's SHA-256 | |
 
-Every file is made by the **Build** workflow (`.github/workflows/build.yml`), run by hand with an MsQuic tag; it commits them here, and the commit message states the tag, quictls's commit, and the NDK. Nothing here is built or changed by hand. The fork carries Microsoft's tags unchanged; MsQuic itself isn't altered.
+Every file is made by the **Build** workflow (`.github/workflows/build.yml`), run by hand with an MsQuic tag, which runs `build.py` for each system; `bin/<system>/provenance.txt` and the commit message state what each was made from (MsQuic's and quictls's commits, the NDK, the NuGet package's SHA-256). Nothing here is built or changed by hand.
+
+To try a change before it is committed: run `python3 build.py <tag> <system>` (its `--help` states what it requires), or run the workflow without **commit**, a dry run whose binaries are the run's artifacts and whose summary lists their SHA-256. Run it with **commit** once they pass. libwgf moves to a commit here only after its own tests pass with it. The fork carries Microsoft's tags unchanged; MsQuic itself isn't altered.
 
 ## Licenses
 
