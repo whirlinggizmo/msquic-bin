@@ -26,6 +26,8 @@ jobs:
             runner: ubuntu-22.04 # the oldest glibc GitHub provides: 2.35
           - system: windows-x64
             runner: ubuntu-24.04 # Microsoft's DLL, downloaded
+          - system: windows-x64-openssl
+            runner: ubuntu-24.04 # Microsoft's DLL, downloaded
     runs-on: ${{ matrix.runner }}
     steps:
       - uses: actions/checkout@v4
@@ -55,14 +57,14 @@ jobs:
           path: artifacts
       - name: place
         run: |
-          for system in android-arm64 linux-x64 windows-x64; do
+          for system in android-arm64 linux-x64 windows-x64 windows-x64-openssl; do
             mkdir -p bin/$system
             cp artifacts/$system/*.so artifacts/$system/*.dll bin/$system/ 2>/dev/null || true
             cp artifacts/$system/provenance.txt bin/$system/
           done
           cp artifacts/linux-x64/LICENSE-msquic LICENSE-msquic
           cp artifacts/linux-x64/LICENSE-quictls LICENSE-quictls
-          (cd bin && sha256sum android-arm64/libmsquic.so linux-x64/libmsquic.so windows-x64/msquic.dll > SHA256SUMS)
+          (cd bin && sha256sum android-arm64/libmsquic.so linux-x64/libmsquic.so windows-x64/msquic.dll windows-x64-openssl/msquic.dll > SHA256SUMS)
           cat bin/SHA256SUMS bin/*/provenance.txt
           echo "## SHA-256" >> "$GITHUB_STEP_SUMMARY"
           sed 's/^/    /' bin/SHA256SUMS >> "$GITHUB_STEP_SUMMARY"

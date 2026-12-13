@@ -12,7 +12,10 @@ unchanged. SYSTEM is one of:
   linux-x64      built with quictls linked in, against this machine's glibc (the workflow builds on
                  Ubuntu 22.04, so glibc 2.35 or later runs it)
   windows-x64    Microsoft's own msquic.dll, from the NuGet package Microsoft.Native.Quic.MsQuic.Schannel
-                 at the tag's version, not built
+                 at the tag's version, not built: Windows's own TLS, what an application ships
+  windows-x64-openssl  Microsoft's OpenSSL build of msquic.dll, from Microsoft.Native.Quic.MsQuic.OpenSSL,
+                 not built: it reads a PEM certificate, which Schannel's doesn't, for a server (libwgf's
+                 test server, wgf-echo)
 
 It writes to DIR (default out/<SYSTEM>/): the binary, stripped; LICENSE-msquic, and LICENSE-quictls
 for a build; and provenance.txt, what it was made from. It prints the binary's SHA-256. The source is
@@ -36,7 +39,7 @@ ANDROID_API = 29  # MsQuic calls glob(), which Android has from API 28; 29 is Ms
 CMAKE_OPTIONS = ['-G', 'Ninja', '-DCMAKE_BUILD_TYPE=Release', '-DQUIC_TLS_LIB=quictls', '-DQUIC_BUILD_TOOLS=OFF',
                  '-DQUIC_BUILD_TEST=OFF', '-DQUIC_BUILD_PERF=OFF', '-DQUIC_ENABLE_LOGGING=OFF',
                  '-DQUIC_SKIP_CI_CHECKS=ON']
-SYSTEMS = ('android-arm64', 'linux-x64', 'windows-x64')
+SYSTEMS = ('android-arm64', 'linux-x64', 'windows-x64', 'windows-x64-openssl')
 
 
 def run(*command, cwd=None, env=None):
@@ -86,15 +89,15 @@ def build(tag, system, out, work, ndk):
     return out / 'libmsquic.so', made
 
 
-def nuget(tag, out):
+def nuget(tag, out, flavor):
     version = tag.removeprefix('v')
-    url = f'https://www.nuget.org/api/v2/package/Microsoft.Native.Quic.MsQuic.Schannel/{version}'
+    url = f'https://www.nuget.org/api/v2/package/Microsoft.Native.Quic.MsQuic.{flavor}/{version}'
     print('+ download', url, flush=True)
     with urllib.request.urlopen(url, timeout=300) as response:
         package = response.read()
     with zipfile.ZipFile(io.BytesIO(package)) as archive:
         (out / 'msquic.dll').write_bytes(archive.read('build/native/bin/x64/msquic.dll'))
-    return out / 'msquic.dll', [f'NuGet Microsoft.Native.Quic.MsQuic.Schannel {version} '
+    return out / 'msquic.dll', [f'NuGet Microsoft.Native.Quic.MsQuic.{flavor} {version} '
                                 f'(package SHA-256 {hashlib.sha256(package).hexdigest()})']
 
 
@@ -111,8 +114,8 @@ def main():
     out.mkdir(parents=True, exist_ok=True)
     work = opts.work.resolve()
     work.mkdir(parents=True, exist_ok=True)
-    if opts.system == 'windows-x64':
-        made_file, made = nuget(opts.tag, out)
+    if opts.system.startswith('windows-x64'):
+        made_file, made = nuget(opts.tag, out, 'OpenSSL' if opts.system.endswith('-openssl') else 'Schannel')
     else:
         made_file, made = build(opts.tag, opts.system, out, work, opts.ndk and opts.ndk.resolve())
     (out / 'provenance.txt').write_text('\n'.join(made) + '\n')
