@@ -1,0 +1,121 @@
+# Builds MsQuic for libwgf and commits the binaries to this repository (README.md).
+name: Build
+on:
+  workflow_dispatch:
+    inputs:
+      tag:
+        description: MsQuic tag (in whirlinggizmo/msquic, as Microsoft's)
+        required: true
+        default: v2.6.5
+permissions:
+  contents: write
+env:
+  NDK_VERSION: 27.3.13750724
+  CMAKE_OPTIONS: >-
+    -G Ninja -DCMAKE_BUILD_TYPE=Release -DQUIC_TLS_LIB=quictls -DQUIC_BUILD_TOOLS=OFF
+    -DQUIC_BUILD_TEST=OFF -DQUIC_BUILD_PERF=OFF -DQUIC_ENABLE_LOGGING=OFF -DQUIC_SKIP_CI_CHECKS=ON
+jobs:
+  android-arm64:
+    runs-on: ubuntu-24.04
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          repository: whirlinggizmo/msquic
+          ref: ${{ inputs.tag }}
+          path: source
+      - name: quictls
+        run: git -C source submodule update --init --depth 1 submodules/quictls
+      - name: NDK
+        run: |
+          sudo apt-get install -y ninja-build
+          yes | "$ANDROID_HOME/cmdline-tools/latest/bin/sdkmanager" "ndk;$NDK_VERSION" > /dev/null
+          echo "NDK=$ANDROID_HOME/ndk/$NDK_VERSION" >> "$GITHUB_ENV"
+      - name: build
+        run: |
+          export ANDROID_NDK_ROOT="$NDK" ANDROID_NDK_HOME="$NDK" PATH="$NDK/toolchains/llvm/prebuilt/linux-x86_64/bin:$PATH"
+          cmake -S source -B build $CMAKE_OPTIONS -DCMAKE_TOOLCHAIN_FILE="$NDK/build/cmake/android.toolchain.cmake" \
+            -DANDROID_NDK="$NDK" -DANDROID_ABI=arm64-v8a -DANDROID_PLATFORM=android-29 -DQUIC_LIBRARY_NAME=msquic
+          cmake --build build
+          mkdir out
+          llvm-strip -o out/libmsquic.so build/bin/Release/libmsquic.so
+          llvm-readelf -d out/libmsquic.so | grep NEEDED
+          sha256sum out/libmsquic.so
+          cp source/LICENSE out/LICENSE-msquic
+          cp source/submodules/quictls/LICENSE.txt out/LICENSE-quictls
+          git -C source/submodules/quictls rev-parse HEAD > out/quictls-commit
+      - uses: actions/upload-artifact@v4
+        with:
+          name: android-arm64
+          path: out
+          retention-days: 1
+  linux-x64:
+    runs-on: ubuntu-22.04 # the oldest glibc GitHub provides: 2.35
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          repository: whirlinggizmo/msquic
+          ref: ${{ inputs.tag }}
+          path: source
+      - name: quictls
+        run: git -C source submodule update --init --depth 1 submodules/quictls
+      - name: build
+        run: |
+          sudo apt-get install -y ninja-build
+          cmake -S source -B build $CMAKE_OPTIONS
+          cmake --build build
+          mkdir out
+          strip -o out/libmsquic.so build/bin/Release/libmsquic.so.${TAG#v}
+          readelf -d out/libmsquic.so | grep -E "NEEDED|SONAME"
+          sha256sum out/libmsquic.so
+        env:
+          TAG: ${{ inputs.tag }}
+      - uses: actions/upload-artifact@v4
+        with:
+          name: linux-x64
+          path: out
+          retention-days: 1
+  windows-x64:
+    runs-on: ubuntu-24.04
+    steps:
+      - name: NuGet
+        run: |
+          version="${TAG#v}"
+          curl -sSfL -o msquic.nupkg "https://www.nuget.org/api/v2/package/Microsoft.Native.Quic.MsQuic.Schannel/$version"
+          unzip -q msquic.nupkg -d package
+          mkdir out
+          cp package/build/native/bin/x64/msquic.dll out/msquic.dll
+          sha256sum msquic.nupkg out/msquic.dll
+          sha256sum msquic.nupkg | cut -d' ' -f1 > out/nupkg-sha256
+        env:
+          TAG: ${{ inputs.tag }}
+      - uses: actions/upload-artifact@v4
+        with:
+          name: windows-x64
+          path: out
+          retention-days: 1
+  deploy:
+    needs: [android-arm64, linux-x64, windows-x64]
+    runs-on: ubuntu-24.04
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/download-artifact@v4
+        with:
+          path: artifacts
+      - name: commit and push
+        run: |
+          mkdir -p bin/android-arm64 bin/linux-x64 bin/windows-x64
+          cp artifacts/android-arm64/libmsquic.so bin/android-arm64/
+          cp artifacts/linux-x64/libmsquic.so bin/linux-x64/
+          cp artifacts/windows-x64/msquic.dll bin/windows-x64/
+          cp artifacts/android-arm64/LICENSE-msquic LICENSE-msquic
+          cp artifacts/android-arm64/LICENSE-quictls LICENSE-quictls
+          (cd bin && sha256sum android-arm64/libmsquic.so linux-x64/libmsquic.so windows-x64/msquic.dll > SHA256SUMS)
+          cat bin/SHA256SUMS
+          git config user.name "GH Action"
+          git config user.email "none"
+          git add -A
+          git commit -m "MsQuic $TAG (run $RUN): android-arm64 and linux-x64 with quictls $(cut -c1-12 artifacts/android-arm64/quictls-commit), NDK $NDK_VERSION; windows-x64 from NuGet (package SHA-256 $(cut -c1-12 artifacts/windows-x64/nupkg-sha256))"
+          git push
+        env:
+          TAG: ${{ inputs.tag }}
+          RUN: ${{ github.run_number }}
