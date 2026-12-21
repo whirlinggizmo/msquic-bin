@@ -4,8 +4,7 @@ person runs to try a change before it is committed.
 
     python3 build.py TAG SYSTEM [--out DIR] [--ndk DIR] [--work DIR]
 
-TAG is an MsQuic tag (v2.6.5), checked out from whirlinggizmo/msquic, which carries Microsoft's tags
-unchanged. SYSTEM is one of:
+TAG is an MsQuic tag (v2.6.5), checked out from Microsoft's repository, microsoft/msquic. SYSTEM is one of:
 
   android-arm64  built with quictls linked in, for arm64-v8a at API 29, with the NDK --ndk names
                  ($ANDROID_NDK_ROOT by default; the workflow installs NDK_VERSION below)
@@ -33,7 +32,7 @@ import urllib.request
 import zipfile
 from pathlib import Path
 
-FORK = 'https://github.com/whirlinggizmo/msquic.git'
+SOURCE = 'https://github.com/microsoft/msquic.git'
 NDK_VERSION = '27.3.13750724'  # libwgf's (its cmake/android-ndk-version.txt); the workflow installs it
 ANDROID_API = 29  # MsQuic calls glob(), which Android has from API 28; 29 is MsQuic's own CI's
 CMAKE_OPTIONS = ['-G', 'Ninja', '-DCMAKE_BUILD_TYPE=Release', '-DQUIC_TLS_LIB=quictls', '-DQUIC_BUILD_TOOLS=OFF',
@@ -52,7 +51,7 @@ def source(tag, work):
     tree = work / f'msquic-{tag}'
     if not (tree / 'submodules' / 'quictls' / 'LICENSE.txt').exists():
         shutil.rmtree(tree, ignore_errors=True)
-        run('git', 'clone', '--quiet', '--depth', '1', '--branch', tag, FORK, tree)
+        run('git', 'clone', '--quiet', '--depth', '1', '--branch', tag, SOURCE, tree)
         run('git', 'submodule', 'update', '--init', '--depth', '1', 'submodules/quictls', cwd=tree)
     return tree
 
