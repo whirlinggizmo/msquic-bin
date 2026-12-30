@@ -4,7 +4,7 @@
 
 | File | What | From |
 |---|---|---|
-| `bin/android-arm64/libmsquic.so` | Android, arm64-v8a, API 29 or later | built here from [microsoft/msquic](https://github.com/microsoft/msquic) at the tag, with quictls linked in, NDK 27.3.13750724 |
+| `bin/android-arm64/libmsquic.so` | Android, arm64-v8a, API 29 or later, pages of 4 or 16 KB | built here from [microsoft/msquic](https://github.com/microsoft/msquic) at the tag, with quictls linked in, NDK 27.3.13750724 |
 | `bin/linux-x64/libmsquic.so` | Linux, x86-64, glibc 2.35 or later | built here, likewise, with quictls linked in: it requires libc alone |
 | `bin/windows-x64/msquic.dll` | Windows, x86-64, Schannel | Microsoft's own, signed, from the NuGet package `Microsoft.Native.Quic.MsQuic.Schannel` at the same version |
 | `bin/windows-x64-openssl/msquic.dll` | Windows, x86-64, OpenSSL: reads a PEM certificate, for a server (libwgf's test server, `wgf-echo`); an application ships Schannel's | Microsoft's own, from `Microsoft.Native.Quic.MsQuic.OpenSSL` at the same version |
